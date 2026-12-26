@@ -1,8 +1,8 @@
 {
-  "last_checked_at": "2026-12-26T15:28:13Z",
-  "last_published_at": "2026-12-26T15:28:13Z",
+  "last_checked_at": "2026-12-26T17:28:55Z",
+  "last_published_at": "2026-12-26T17:28:55Z",
   "last_result": "published",
-  "published_tag": "build-20261226-1",
+  "published_tag": "build-20261226-3",
   "image": "ghcr.io/miaoerr/aria2-ariang:latest",
-  "fingerprint": "504fb51b063c083380ecae2715fda3bc4f002315351d9b661bbb8b03180dfec9:4d6842bbcdc29a0a09541b6b9ffac842efb7d3407d7d2ec6ff5b073f86145658"
+  "fingerprint": "a1df7e02a3b5d292a9cecb25473a4ea101bd67937858f094adc81d1a51e0b908:4d6842bbcdc29a0a09541b6b9ffac842efb7d3407d7d2ec6ff5b073f86145658"
 }
