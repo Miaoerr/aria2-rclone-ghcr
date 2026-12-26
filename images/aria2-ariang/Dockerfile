@@ -5,10 +5,12 @@ ARG ALPINE_VERSION=3.23
 
 FROM alpine:${ALPINE_VERSION} AS ariang-fetch
 ARG ARIANG_VERSION=latest
-RUN apk add --no-cache ca-certificates curl jq unzip \
+RUN --mount=type=secret,id=github_token \
+    apk add --no-cache ca-certificates curl jq unzip \
     && mkdir -p /out/aria-ng \
     && json=/tmp/ariang-release.json \
     && curl -fsSL --retry 3 --retry-delay 2 -H 'Accept: application/vnd.github+json' \
+         -H "Authorization: Bearer $(cat /run/secrets/github_token)" \
          -o "$json" https://api.github.com/repos/mayswind/AriaNg/releases/latest \
     && version="$(jq -er '.tag_name | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))' "$json")" \
     && asset="AriaNg-${version}.zip" \

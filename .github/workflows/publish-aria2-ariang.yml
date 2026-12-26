@@ -66,6 +66,7 @@ jobs:
             --pull --no-cache \
             --platform linux/amd64 \
             --build-arg "SOURCE_FINGERPRINT=${SOURCE_FP}" \
+            --secret "id=github_token,env=GHCR_TOKEN" \
             --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
             --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
             --tag "$CANDIDATE" \

@@ -62,6 +62,10 @@ aria2-rclone-ghcr/
   仓库包；AriaNg 查询 `releases/latest`，只接受 `x.y.z` 正式版、名为
   `AriaNg-<版本>.zip` 的官方资产，要求 Release API 带 `sha256:` digest，
   下载后 `sha256sum -c` 通过才继续。不追 Alpine edge、AriaNg 预发布、rclone beta。
+- **GitHub API 认证**：查询 AriaNg Release 时通过 BuildKit secret 使用本次 run 的临时
+  `GITHUB_TOKEN`（只挂载在构建阶段，不写入镜像层），避免公共 runner 未认证 API
+  被共享 IP 限流触发 403。本地手动构建需要
+  `--secret id=github_token,env=GITHUB_TOKEN`；GitHub Actions 自动提供。
 - **只有真实变化才推 `latest`**：镜像嵌入源码指纹 label；CI 再对镜像内
   `/etc/ariang-version` 与 `apk info --no-network -v` 的已安装包版本清单计算
   运行时指纹。和远端 `latest` 的“源码指纹 + 运行时指纹”相同就跳过 push，
