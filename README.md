@@ -117,7 +117,7 @@ STACK=/usr/local/dockers/dockge/stacks/aria2-rclone
 install -d -m 700 /usr/local/dockers/aria2-ariang/config \
   /usr/local/dockers/rclone/config
 install -d -o 1000 -g 1000 -m 755 \
-  /mnt/sync/Download/Aria2 /mnt/sync/Download/OpenList
+  /mnt/sync/Download/Aria2 /mnt/sync/Download/Rclone
 
 cp -n "$STACK/.env.example" "$STACK/.env"
 # 编辑 .env：GHCR_OWNER 改成小写 GitHub 用户名/组织名；LAN_IP 默认 192.168.31.18。
@@ -154,19 +154,19 @@ docker compose pull
   在 `:5522`、已认证 RC API `:5533`，两者只绑 LAN_IP。配置持久化在
   `/usr/local/dockers/rclone/config/rclone.conf`。在 GUI 建 WebDAV remote：
   URL `http://openlist:5244/dav`、Vendor `other`、填 OpenList 账号。
-- 复制命令保持不变：
+- 复制命令（目标为 Rclone 叶子目录）：
 
   ```sh
-  docker exec -it rclone rclone copy openlist:/ /data/Download/OpenList \
+  docker exec -it rclone rclone copy openlist:/ /data/Download/Rclone \
     --create-empty-src-dirs --transfers 4 --checkers 8 \
     --retries 5 --low-level-retries 10 --stats 30s --stats-one-line -P
   ```
 
 - **挂载隔离**：Compose 只把两个叶子目录分别挂进容器，不再悬挂载整个 `/mnt/sync`：
   - `aria2-ariang`：`/mnt/sync/Download/Aria2` → `/data/Download/Aria2`
-  - `rclone`：`/mnt/sync/Download/OpenList` → `/data/Download/OpenList`
+  - `rclone`：`/mnt/sync/Download/Rclone` → `/data/Download/Rclone`
 
-  两个容器只能读写各自输出目录，彼此看不到对方目录，也看不到 `/mnt/sync` 根下的 `Backup`、`Share`、`Sync`、`Temp`。两个叶子目录必须保持可写（不要加 `:ro`，否则下载/复制会失败）；容器内 `/data/Download/Aria2` 和 `/data/Download/OpenList` 路径不变，aria2 配置、rclone remote 和复制命令都无需改动。
+  两个容器只能读写各自输出目录，彼此看不到对方目录，也看不到 `/mnt/sync` 根下的 `Backup`、`Share`、`Sync`、`Temp`。两个叶子目录必须保持可写（不要加 `:ro`，否则下载/复制会失败）；容器内 `/data/Download/Aria2` 路径不变，aria2 配置和 rclone remote 无需改动；rclone 复制目标使用 `/data/Download/Rclone`。
 
 查看当前实际版本：
 

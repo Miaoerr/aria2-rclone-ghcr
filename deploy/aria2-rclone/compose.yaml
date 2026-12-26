@@ -58,7 +58,7 @@ services:
       - "${LAN_IP:?set LAN_IP in .env}:5533:5533"
     volumes:
       - /usr/local/dockers/rclone/config:/config/rclone
-      - /mnt/sync/Download/OpenList:/data/Download/OpenList
+      - /mnt/sync/Download/Rclone:/data/Download/Rclone
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=64m
     networks:

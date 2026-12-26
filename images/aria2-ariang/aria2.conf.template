@@ -3,7 +3,7 @@
 enable-rpc=true
 rpc-listen-all=false
 rpc-listen-port=6800
-rpc-allow-origin-all=false
+rpc-allow-origin-all=true
 
 # SMB destination. /data is the host's /mnt/sync CIFS mount.
 dir=/data/Download/Aria2
