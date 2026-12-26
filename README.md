@@ -162,6 +162,12 @@ docker compose pull
     --retries 5 --low-level-retries 10 --stats 30s --stats-one-line -P
   ```
 
+- **挂载隔离**：Compose 只把两个叶子目录分别挂进容器，不再悬挂载整个 `/mnt/sync`：
+  - `aria2-ariang`：`/mnt/sync/Download/Aria2` → `/data/Download/Aria2`
+  - `rclone`：`/mnt/sync/Download/OpenList` → `/data/Download/OpenList`
+
+  两个容器只能读写各自输出目录，彼此看不到对方目录，也看不到 `/mnt/sync` 根下的 `Backup`、`Share`、`Sync`、`Temp`。两个叶子目录必须保持可写（不要加 `:ro`，否则下载/复制会失败）；容器内 `/data/Download/Aria2` 和 `/data/Download/OpenList` 路径不变，aria2 配置、rclone remote 和复制命令都无需改动。
+
 查看当前实际版本：
 
 ```sh

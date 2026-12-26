@@ -17,7 +17,7 @@ services:
       - "${LAN_IP:?set LAN_IP in .env}:6800:8080"
     volumes:
       - /usr/local/dockers/aria2-ariang/config:/aria2/conf
-      - /mnt/sync:/data
+      - /mnt/sync/Download/Aria2:/data/Download/Aria2
       - ./secrets/aria2_rpc_secret:/run/secrets/aria2_rpc_secret:ro
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=16m
@@ -58,7 +58,7 @@ services:
       - "${LAN_IP:?set LAN_IP in .env}:5533:5533"
     volumes:
       - /usr/local/dockers/rclone/config:/config/rclone
-      - /mnt/sync:/data
+      - /mnt/sync/Download/OpenList:/data/Download/OpenList
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=64m
     networks:
