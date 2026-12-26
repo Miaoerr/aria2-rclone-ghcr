@@ -1,0 +1,81 @@
+services:
+  aria2-ariang:
+    # 只从 GHCR 拉取，不再在本机构建。镜像由仓库的 GitHub Actions 发布。
+    image: ghcr.io/${GHCR_OWNER:?set lowercase GHCR_OWNER in .env}/aria2-ariang:latest
+    pull_policy: always
+    container_name: aria2-ariang
+    restart: unless-stopped
+    # 镜像默认 root；根文件系统只读，写挂载仅配置、秘密与 SMB 数据。
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+    ports:
+      # 宿主 6800 匹配 AriaNg 默认 RPC 端口；Caddy 同源反代到容器回环。
+      - "${LAN_IP:?set LAN_IP in .env}:6800:8080"
+    volumes:
+      - /usr/local/dockers/aria2-ariang/config:/aria2/conf
+      - /mnt/sync:/data
+      - ./secrets/aria2_rpc_secret:/run/secrets/aria2_rpc_secret:ro
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m
+    networks:
+      bridge-my:
+        ipv4_address: 172.33.0.81
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  rclone:
+    # 上游是 rclone 官方；浮动 latest，由 Dockge 更新时从 Docker Hub 拉取。
+    image: rclone/rclone:latest
+    pull_policy: always
+    container_name: rclone
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    working_dir: /data
+    command:
+      - gui
+      - --addr=0.0.0.0:5522
+      - --api-addr=0.0.0.0:5533
+      - --config=/config/rclone/rclone.conf
+      - --no-open-browser
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      HOME: /tmp
+      RCLONE_CONFIG: /config/rclone/rclone.conf
+      RCLONE_RC_USER: ${RCLONE_GUI_USER:?set RCLONE_GUI_USER in .env}
+      RCLONE_RC_PASS: ${RCLONE_GUI_PASS:?set RCLONE_GUI_PASS in .env}
+      XDG_CACHE_HOME: /tmp/cache
+    ports:
+      - "${LAN_IP:?set LAN_IP in .env}:5522:5522"
+      - "${LAN_IP:?set LAN_IP in .env}:5533:5533"
+    volumes:
+      - /usr/local/dockers/rclone/config:/config/rclone
+      - /mnt/sync:/data
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    networks:
+      bridge-my:
+        ipv4_address: 172.33.0.82
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:5522/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  bridge-my:
+    external: true

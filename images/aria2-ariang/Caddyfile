@@ -1,0 +1,20 @@
+{
+	admin off
+	auto_https off
+}
+
+:8080 {
+	encode gzip
+
+	# Same-origin AriaNg -> Caddy -> aria2 loopback RPC.
+	reverse_proxy /jsonrpc 127.0.0.1:6800
+	reverse_proxy /rpc 127.0.0.1:6800
+
+	root * /srv/aria-ng
+	file_server
+
+	log {
+		output stdout
+		level WARN
+	}
+}

@@ -1,0 +1,29 @@
+# aria2 runtime template. The entrypoint appends rpc-secret as its own line.
+# RPC is reachable only through the Caddy reverse proxy in this container.
+enable-rpc=true
+rpc-listen-all=false
+rpc-listen-port=6800
+rpc-allow-origin-all=false
+
+# SMB destination. /data is the host's /mnt/sync CIFS mount.
+dir=/data/Download/Aria2
+file-allocation=none
+disk-cache=32M
+continue=true
+
+# Conservative defaults for a machine that also runs many other containers.
+max-concurrent-downloads=5
+max-connection-per-server=5
+min-split-size=1M
+split=5
+
+# Keep unfinished downloads across container restarts.
+input-file=/aria2/conf/aria2.session
+save-session=/aria2/conf/aria2.session
+save-session-interval=30
+force-save=true
+
+# Console logs go to Docker/Dockge logs.
+console-log-level=notice
+summary-interval=30
+quiet=false

@@ -1,0 +1,184 @@
+name: Publish aria2-ariang image
+
+on:
+  schedule:
+    # 02:17 Asia/Shanghai every day. UTC has no DST here.
+    - cron: "17 18 * * *"
+  push:
+    branches:
+      - main
+    paths:
+      - "images/aria2-ariang/**"
+      - ".github/workflows/publish-aria2-ariang.yml"
+  workflow_dispatch:
+
+# Least privilege: only the built-in, ephemeral GITHUB_TOKEN is used.
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: publish-aria2-ariang
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Build and publish only on real changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      # actions/checkout v7.0.1, pinned to a full commit SHA.
+      - name: Checkout trusted branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: true
+
+      - name: Build candidate, compare fingerprints, publish to GHCR
+        shell: bash
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          IMAGE="ghcr.io/${owner}/aria2-ariang"
+          CANDIDATE="aria2-ariang:candidate-${GITHUB_RUN_ID}"
+          BUILD_TAG="build-$(date -u +%Y%m%d)-${GITHUB_RUN_NUMBER}"
+          STATE=".github/build-state/aria2-ariang.json"
+          echo "Image: ${IMAGE}"
+          echo "Immutable candidate tag: ${BUILD_TAG}"
+
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin >/dev/null
+          trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+
+          # Hash image sources and this workflow. The label is embedded into the
+          # built image; old remote images without this label never match.
+          SOURCE_FP="$({
+            find images/aria2-ariang -type f -print0
+            printf '%s\0' .github/workflows/publish-aria2-ariang.yml
+          } | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | awk '{print $1}')"
+          echo "Source fingerprint: ${SOURCE_FP}"
+
+          # Always use current signed repository indexes and the current Alpine
+          # patch level. Never push the candidate until it builds and verifies.
+          docker build \
+            --pull --no-cache \
+            --platform linux/amd64 \
+            --build-arg "SOURCE_FINGERPRINT=${SOURCE_FP}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            --tag "$CANDIDATE" \
+            images/aria2-ariang
+
+          runtime_fingerprint() {
+            docker run --rm --network none --entrypoint /bin/sh "$1" -c '
+              set -eu
+              printf "ariang="
+              cat /etc/ariang-version
+              printf "apt-package-versions-begin\n"
+              apk info --no-network -v 2>/dev/null | LC_ALL=C sort
+              printf "packages-end\n"
+            ' | sha256sum | awk '{print $1}'
+          }
+
+          new_source="$(docker image inspect "$CANDIDATE" --format '{{index .Config.Labels "org.opencontainers.image.source-fingerprint"}}')"
+          new_runtime="$(runtime_fingerprint "$CANDIDATE")"
+          new_fp="${new_source}:${new_runtime}"
+          echo "Candidate source:runtime = ${new_source}:${new_runtime}"
+
+          remote_fp=""
+          old_source=""
+          old_runtime=""
+          if docker pull "${IMAGE}:latest" >/dev/null 2>&1; then
+            old_source="$(docker image inspect "${IMAGE}:latest" --format '{{index .Config.Labels "org.opencontainers.image.source-fingerprint"}}' 2>/dev/null || true)"
+            [ "$old_source" = "<no value>" ] || [ "$old_source" = "<nil>" ] && old_source=""
+            old_runtime="$(runtime_fingerprint "${IMAGE}:latest")"
+            remote_fp="${old_source}:${old_runtime}"
+            echo "Remote source:runtime = ${old_source}:${old_runtime}"
+          else
+            echo "No existing remote latest image; this will be the first publish."
+          fi
+
+          result="unchanged"
+          if [ -z "$remote_fp" ] || [ "$new_fp" != "$remote_fp" ]; then
+            result="published"
+            docker tag "$CANDIDATE" "${IMAGE}:${BUILD_TAG}"
+            docker tag "$CANDIDATE" "${IMAGE}:latest"
+            # Push immutable tag first, then advance latest.
+            docker push "${IMAGE}:${BUILD_TAG}"
+            docker push "${IMAGE}:latest"
+            echo "Published ${IMAGE}:${BUILD_TAG} and advanced latest."
+          else
+            echo "Source and installed-package versions are identical; latest is already current."
+          fi
+
+          # ---- Record status. Git commits also keep schedules alive on a quiet
+          # public repository. The state file is outside the workflow's push paths.
+          now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          prev_checked=""
+          prev_published=""
+          prev_tag=""
+          if [ -f "$STATE" ]; then
+            prev_checked="$(jq -r '.last_checked_at // empty' "$STATE")"
+            prev_published="$(jq -r '.last_published_at // empty' "$STATE")"
+            prev_tag="$(jq -r '.published_tag // empty' "$STATE")"
+          fi
+
+          should_commit=false
+          published_at="$prev_published"
+          current_tag="$prev_tag"
+          current_fp="$new_fp"
+          if [ "$result" = "published" ]; then
+            should_commit=true
+            published_at="$now"
+            current_tag="$BUILD_TAG"
+          elif [ ! -f "$STATE" ]; then
+            should_commit=true
+            published_at="${published_at:-$now}"
+            current_tag="${current_tag:-unknown}"
+          else
+            current_fp="$remote_fp"
+            if [ -n "$prev_checked" ]; then
+              age="$(( $(date -u +%s) - $(date -u -d "$prev_checked" +%s) ))"
+              # A real publish already writes state. Otherwise refresh the
+              # heartbeat every 14 days, comfortably below GitHub's 60-day
+              # inactivity threshold for scheduled workflows.
+              if [ "$age" -ge 1209600 ]; then should_commit=true; fi
+            else
+              should_commit=true
+            fi
+          fi
+
+          if [ "$should_commit" = true ]; then
+            mkdir -p "$(dirname "$STATE")"
+            jq -n \
+              --arg checked "$now" \
+              --arg published "$published_at" \
+              --arg result "$result" \
+              --arg tag "$current_tag" \
+              --arg image "${IMAGE}:latest" \
+              --arg fp "$current_fp" \
+              '{last_checked_at:$checked,last_published_at:$published,last_result:$result,published_tag:$tag,image:$image,fingerprint:$fp}' \
+              > "$STATE"
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add "$STATE"
+            if ! git diff --cached --quiet; then
+              git commit -m "chore: update aria2-ariang image build state [skip ci]" -- "$STATE"
+              if git push origin "HEAD:${GITHUB_REF_NAME}"; then
+                echo "Build state committed to ${GITHUB_REF_NAME}."
+              else
+                echo "::warning::Image build succeeded, but build-state push failed (branch protection?). Enable GitHub Actions write access to keep the schedule alive."
+              fi
+            fi
+          fi
+
+          {
+            echo "### aria2-ariang GHCR publish"
+            echo ""
+            echo "- Result: **${result}**"
+            echo "- Image: \`${IMAGE}:latest\`"
+            echo "- Published tag: \`${current_tag}\`"
+            echo "- Candidate runtime fingerprint: \`${new_runtime}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
