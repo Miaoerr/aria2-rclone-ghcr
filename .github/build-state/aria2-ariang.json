@@ -1,0 +1,8 @@
+{
+  "last_checked_at": "2026-12-26T15:28:13Z",
+  "last_published_at": "2026-12-26T15:28:13Z",
+  "last_result": "published",
+  "published_tag": "build-20261226-1",
+  "image": "ghcr.io/miaoerr/aria2-ariang:latest",
+  "fingerprint": "504fb51b063c083380ecae2715fda3bc4f002315351d9b661bbb8b03180dfec9:4d6842bbcdc29a0a09541b6b9ffac842efb7d3407d7d2ec6ff5b073f86145658"
+}
